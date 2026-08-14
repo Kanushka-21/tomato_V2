@@ -24,6 +24,12 @@ public:
   // must be called every loop() to handle the timed return to initialAngle
   void update();
 
+  // change the configured angles/duration at runtime (e.g. from a serial
+  // "set" command). initialAngle takes effect immediately if currently at rest.
+  void setInitialAngle(int angle);
+  void setOnAngle(int angle);
+  void setOnDurationMs(unsigned long durationMs);
+
 private:
   Servo _servo;
   int _pin;

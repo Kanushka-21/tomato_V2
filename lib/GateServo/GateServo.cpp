@@ -31,3 +31,16 @@ void GateServo::update() {
     _isOn = false;
   }
 }
+
+void GateServo::setInitialAngle(int angle) {
+  _initialAngle = angle;
+  if (!_isOn) {
+    _servo.write(_initialAngle);
+  }
+}
+
+void GateServo::setOnAngle(int angle) { _onAngle = angle; }
+
+void GateServo::setOnDurationMs(unsigned long durationMs) {
+  _onDurationMs = durationMs;
+}

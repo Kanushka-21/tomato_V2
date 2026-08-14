@@ -37,6 +37,7 @@ Machine::Machine(IRSensor *ir1, IRSensor *ir2, IRSensor *ir3, IRSensor *ir4,
   _classAt[3] = 1;
 
   _gateOpenDelayMs = 200;
+  _queueListener = nullptr;
 
   for (int i = 0; i < 4; i++) {
     _lastIRState[i] = 1; // idle (0 = tomato present)
@@ -56,9 +57,11 @@ void Machine::setGateOpenDelay(unsigned long delayMs) {
   _gateOpenDelayMs = delayMs;
 }
 
+void Machine::onQueueChange(QueueListener listener) { _queueListener = listener; }
+
 void Machine::classify(int tomatoClass) {
   _queue[0].push(tomatoClass);
-  printQueueState();
+  reportQueueState();
 }
 
 void Machine::handleCommand(const String &command) {
@@ -91,29 +94,33 @@ void Machine::processStage(int stage) {
         _queue[stage + 1].push(tomatoClass);
       }
       // tomatoClass == 0 (noclass), or a mismatch at the last stage: drop it
-      printQueueState();
+      reportQueueState();
     }
   }
 
   _lastIRState[stage] = reading;
 }
 
-void Machine::printQueueState() {
-  Serial.print("tomato queue -> ");
+void Machine::reportQueueState() {
+  if (_queueListener == nullptr) {
+    return;
+  }
+
+  String state = "tomato queue -> ";
   for (int stage = 0; stage < 4; stage++) {
-    Serial.print("gate");
-    Serial.print(_classAt[stage]);
-    Serial.print(":[");
+    state += "gate";
+    state += _classAt[stage];
+    state += ":[";
     for (int i = 0; i < _queue[stage].count; i++) {
       int idx = (_queue[stage].head + i) % QUEUE_CAPACITY;
-      Serial.print(_queue[stage].items[idx]);
+      state += _queue[stage].items[idx];
       if (i < _queue[stage].count - 1) {
-        Serial.print(",");
+        state += ",";
       }
     }
-    Serial.print("] ");
+    state += "] ";
   }
-  Serial.println();
+  _queueListener(state);
 }
 
 void Machine::checkPendingGates() {

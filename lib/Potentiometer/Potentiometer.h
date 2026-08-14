@@ -18,6 +18,9 @@ public:
   // raw reading mapped onto [minSpeed, maxSpeed] -- steps/sec for StepperMotor::run()
   int getStepperSpeed();
 
+  // change the mapped speed range at runtime (e.g. from a serial "set" command)
+  void setSpeedRange(int minSpeed, int maxSpeed);
+
 private:
   int _pin;
   int _minSpeed;

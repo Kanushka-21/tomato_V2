@@ -16,6 +16,8 @@
 // belt order is preserved end to end, so a plain FIFO per stage is enough.
 class Machine {
 public:
+  typedef void (*QueueListener)(const String &state);
+
   Machine(IRSensor *ir1, IRSensor *ir2, IRSensor *ir3, IRSensor *ir4,
           GateServo *gate1, GateServo *gate2, GateServo *gate3,
           GateServo *gate4);
@@ -31,6 +33,11 @@ public:
   // how long to wait after a matching tomato is detected before the gate
   // actually opens (gives it time to travel from the IR sensor to the gate)
   void setGateOpenDelay(unsigned long delayMs);
+
+  // called with a one-line description of the queue state (see
+  // reportQueueState()) any time it actually changes -- lets the caller
+  // display it wherever it wants (USB serial, Bluetooth, etc.)
+  void onQueueChange(QueueListener listener);
 
   // must be called every loop() -- watches the IR sensors and opens gates
   // as queued tomatoes arrive at their matching stage
@@ -59,7 +66,9 @@ private:
   bool _gatePending[4];
   unsigned long _gateOpenAt[4];
 
+  QueueListener _queueListener;
+
   void processStage(int stage);
   void checkPendingGates();
-  void printQueueState();
+  void reportQueueState();
 };

@@ -11,3 +11,8 @@ int Potentiometer::getStepperSpeed() {
   int raw = read();
   return map(raw, 0, 4095, _minSpeed, _maxSpeed);
 }
+
+void Potentiometer::setSpeedRange(int minSpeed, int maxSpeed) {
+  _minSpeed = minSpeed;
+  _maxSpeed = maxSpeed;
+}
