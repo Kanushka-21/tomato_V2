@@ -8,7 +8,7 @@ struct Settings {
   int stepperHighestSpeed = 2000;
 
   int gateInitialAngle = 180;
-  int gateOnAngle = 120;
+  int gateOnAngle = 110;
 
   // gateOnDurationMs/gateOpenDelayMs below are the values used at
   // stepperHighestSpeed (full belt speed). When speedAdaptiveGateTiming is

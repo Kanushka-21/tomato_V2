@@ -140,7 +140,7 @@ void processSetCommand() {
 
 // Handles one command line:
 //   "ang deg1 deg2 deg3 deg4" -> sets each servo straight to that angle
-//   "on 1 2 3"                -> triggers on() (swing + timed return) for
+//   "0 1 2 3"                -> triggers on() (swing + timed return) for
 //                                 the listed gate numbers (1-4), any count
 //   "set <name> <value>"      -> changes a Settings value at runtime, e.g:
 //                                 stepperMin, stepperMax, gateInitialAngle,
@@ -148,6 +148,13 @@ void processSetCommand() {
 //                                 gateOpenDelayTrim (+/-), speedAdaptive (0/1)
 //   "get motor speed"         -> prints the current motor speed (steps/sec)
 //                                 the potentiometer is driving the motor at
+//   "class1".."class4"/"noclass"/"reset" [seq] -> see Machine::handleCommand();
+//                                 "reset" empties every stage's queue, for
+//                                 clearing backlog between test runs. The
+//                                 optional trailing seq number (e.g.
+//                                 "class1 42") is how the sender confirms
+//                                 delivery over lossy Bluetooth -- see
+//                                 Machine::handleCommand()'s comment.
 void processServoCommand(char *line) {
   char *token = strtok(line, " ");
   if (token == nullptr) {
@@ -184,8 +191,14 @@ void processServoCommand(char *line) {
       Serial.println(potentiometer.getStepperSpeed());
     }
   } else {
-    // "class1".."class4" / "noclass" -- anything else is ignored by handleCommand()
-    machine.handleCommand(String(token));
+    // "class1".."class4" / "noclass" / "reset" [seq] -- anything else is
+    // ignored by handleCommand(). seq is optional (plain-typed commands from
+    // a human at a serial terminal won't have one) -- default to -1, meaning
+    // "no delivery confirmation requested".
+    String command(token);
+    char *seqToken = strtok(nullptr, " ");
+    long seq = (seqToken != nullptr) ? atol(seqToken) : -1;
+    machine.handleCommand(command, seq);
   }
 }
 

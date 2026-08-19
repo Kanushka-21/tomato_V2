@@ -21,10 +21,20 @@ bool Machine::Queue::pop(int &value) {
 Machine::Machine(IRSensor *ir1, IRSensor *ir2, IRSensor *ir3, IRSensor *ir4,
                   GateServo *gate1, GateServo *gate2, GateServo *gate3,
                   GateServo *gate4) {
-  _ir[0] = ir4;
-  _ir[1] = ir3;
-  _ir[2] = ir2;
-  _ir[3] = ir1;
+  // Belt layout re-confirmed 2026-08-15 on the physical rig, corrected after
+  // the first pass got the IR/gate PAIRING wrong (assumed same-numbered IR
+  // and servo are mounted together -- they're not). Ground truth:
+  //   - Position order (camera -> far end): IR-wire-1, IR-wire-2, IR-wire-3,
+  //     IR-wire-4 -- confirmed unchanged from the first pass.
+  //   - Physical co-location (which servo sits at each IR's position): wire-1
+  //     is mounted next to servo4/gate4, wire-2 next to servo3/gate3, wire-3
+  //     next to servo2/gate2, wire-4 next to servo1/gate1 -- mirrored, not
+  //     matched by number. Pairing ir1 with gate1 (the first pass's mistake)
+  //     fired a servo far from wherever the tomato actually was.
+  _ir[0] = ir1;
+  _ir[1] = ir2;
+  _ir[2] = ir3;
+  _ir[3] = ir4;
 
   _gate[0] = gate4;
   _gate[1] = gate3;
@@ -38,6 +48,7 @@ Machine::Machine(IRSensor *ir1, IRSensor *ir2, IRSensor *ir3, IRSensor *ir4,
 
   _gateOpenDelayMs = 200;
   _queueListener = nullptr;
+  _lastSeq = -1;
 
   for (int i = 0; i < 4; i++) {
     _lastIRState[i] = 1; // idle (0 = tomato present)
@@ -59,23 +70,43 @@ void Machine::setGateOpenDelay(unsigned long delayMs) {
 
 void Machine::onQueueChange(QueueListener listener) { _queueListener = listener; }
 
-void Machine::classify(int tomatoClass) {
+void Machine::classify(int tomatoClass, long seq) {
+  if (seq >= 0 && seq == _lastSeq) {
+    // resend of a command we already processed (our ACK got lost, not the
+    // original command) -- re-acknowledge but don't push this tomato again
+    reportQueueState("ACK", seq);
+    return;
+  }
   _queue[0].push(tomatoClass);
-  reportQueueState();
+  if (seq >= 0) {
+    _lastSeq = seq;
+  }
+  reportQueueState("ACK", seq);
 }
 
-void Machine::handleCommand(const String &command) {
+void Machine::handleCommand(const String &command, long seq) {
   if (command == "class1") {
-    classify(1);
+    classify(1, seq);
   } else if (command == "class2") {
-    classify(2);
+    classify(2, seq);
   } else if (command == "class3") {
-    classify(3);
+    classify(3, seq);
   } else if (command == "class4") {
-    classify(4);
+    classify(4, seq);
   } else if (command == "noclass") {
-    classify(0);
+    classify(0, seq);
+  } else if (command == "reset") {
+    reset(seq);
   }
+}
+
+void Machine::reset(long seq) {
+  for (int i = 0; i < 4; i++) {
+    _queue[i].head = 0;
+    _queue[i].count = 0;
+    _gatePending[i] = false;
+  }
+  reportQueueState("ACK", seq);
 }
 
 void Machine::processStage(int stage) {
@@ -94,19 +125,24 @@ void Machine::processStage(int stage) {
         _queue[stage + 1].push(tomatoClass);
       }
       // tomatoClass == 0 (noclass), or a mismatch at the last stage: drop it
-      reportQueueState();
+      reportQueueState("EVT");
     }
   }
 
   _lastIRState[stage] = reading;
 }
 
-void Machine::reportQueueState() {
+void Machine::reportQueueState(const char *tag, long seq) {
   if (_queueListener == nullptr) {
     return;
   }
 
-  String state = "tomato queue -> ";
+  String state = String(tag) + " ";
+  if (seq >= 0) {
+    state += seq;
+    state += " ";
+  }
+  state += "tomato queue -> ";
   for (int stage = 0; stage < 4; stage++) {
     state += "gate";
     state += _classAt[stage];
