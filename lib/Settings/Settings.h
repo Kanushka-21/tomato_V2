@@ -24,5 +24,5 @@ struct Settings {
   // scaling, if that's on) -- negative shortens the delay, positive lengthens
   // it, for correcting cases where the automatic value is a bit off in
   // practice. Result is clamped so the delay never goes below 0.
-  long gateOpenDelayTrimMs = 0;
+  long gateOpenDelayTrimMs = -500;
 };
